@@ -1,0 +1,75 @@
+import streamlit as st
+import pandas as pd
+import itertools
+import re
+
+# Función para extraer variables
+def extraer_variables(expresion):
+    variables = sorted(set(re.findall(r'[A-Za-z]', expresion)))
+    return variables
+
+# Convertir operadores lógicos a Python
+def convertir_expresion(expresion):
+    expresion = expresion.upper()
+    expresion = expresion.replace("AND", "and")
+    expresion = expresion.replace("OR", "or")
+    expresion = expresion.replace("NOT", "not")
+    expresion = expresion.replace("XOR", "^")
+    return expresion
+
+# Evaluar tabla de verdad
+def generar_tabla(expresion):
+    variables = extraer_variables(expresion)
+    expresion_python = convertir_expresion(expresion)
+
+    combinaciones = list(itertools.product([0, 1], repeat=len(variables)))
+
+    filas = []
+
+    for combinacion in combinaciones:
+        contexto = dict(zip(variables, combinacion))
+
+        try:
+            resultado = eval(expresion_python, {}, contexto)
+            resultado = int(bool(resultado))
+        except:
+            resultado = "Error"
+
+        fila = list(combinacion)
+        fila.append(resultado)
+
+        filas.append(fila)
+
+    columnas = variables + ["Resultado"]
+
+    df = pd.DataFrame(filas, columns=columnas)
+
+    return df
+
+# Interfaz Streamlit
+st.title("Calculadora de Tabla de Verdad")
+
+st.write("Ingrese una expresión lógica usando:")
+st.write("AND, OR, NOT, XOR")
+
+expresion = st.text_input("Ejemplo: A AND B")
+
+if expresion:
+    try:
+        tabla = generar_tabla(expresion)
+
+        st.subheader("Tabla de Verdad")
+        st.dataframe(tabla)
+
+        # Descargar CSV
+        csv = tabla.to_csv(index=False).encode('utf-8')
+
+        st.download_button(
+            label="Descargar tabla en CSV",
+            data=csv,
+            file_name="tabla_verdad.csv",
+            mime="text/csv"
+        )
+
+    except Exception as e:
+        st.error("Error en la expresión lógica.")
